@@ -1,0 +1,1 @@
+import { MigrationManager } from "../../src";

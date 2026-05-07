@@ -1,10 +1,26 @@
 {
+  "name": "ember-orm",
+  "version": "1.0.0",
+  "description": "Multi-database ORM",
+  "main": "dist/index.js",
+  "bin": {
+    "ember": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc -w"
+  },
   "dependencies": {
+    "commander": "^14.0.3",
     "fs": "^0.0.1-security",
     "mysql2": "^3.14.0",
     "path": "^0.12.7",
     "pg": "^8.15.6",
     "sqlite": "^5.1.1",
     "sqlite3": "^5.1.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.39",
+    "typescript": "^5.4.5"
   }
 }

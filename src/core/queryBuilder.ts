@@ -114,6 +114,8 @@ export class QueryBuilderV2<T> {
     private limitNumber?: number;
     private orderClause?: string;
     private eagerRelations: string[] = [];
+    private manualJoins: string[] = [];
+    private selectClauses: string[] = [];
 
     private static relationMap: Record<string, Record<string, RelationConfig>> = {};
 
@@ -147,6 +149,16 @@ export class QueryBuilderV2<T> {
         return this;
     }
 
+    public select(fields: string[]): this {
+        this.selectClauses.push(...fields);
+        return this;
+    }
+
+    public join(table: string, first: string, operator: string, second: string): this {
+        this.manualJoins.push(`JOIN ${table} ON ${first} ${operator} ${second}`);
+        return this;
+    }
+
     public async first(): Promise<T | null> {
         this.limitNumber = 1;
         const rows = await this.get();
@@ -175,8 +187,8 @@ export class QueryBuilderV2<T> {
     public async get(): Promise<T[]> {
         const rootModel = this.tableName;
         const aliasPrefix = (path: string) => path.replace(/\./g, '__');
-        const selectFields = [`${rootModel}.*`];
-        const joins: string[] = [];
+        const selectFields = this.selectClauses.length > 0 ? [...this.selectClauses] : [`${rootModel}.*`];
+        const joins: string[] = [...this.manualJoins];
 
         const processRelationPath = (path: string, parentTable: string, parentAlias: string, configMap: any) => {
             const segments = path.split('.');

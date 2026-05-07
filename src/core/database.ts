@@ -1,7 +1,9 @@
 // src/core/Database.ts
 import { open, Database as SQLiteDatabaseDriver } from "sqlite";
 import sqlite3 from "sqlite3";
+// @ts-ignore
 import { Pool as PgPool } from "pg";
+// @ts-ignore
 import mysql from "mysql2";
 import { DatabaseConfig, QueryResult } from "../types";
 import { EmberError } from "../utils";
@@ -30,35 +32,55 @@ export class Database {
         this.connection = new PgPool({ connectionString: this.connectionString });
         break;
       case "mysql":
-        this.connection = await mysql.createPool({ uri: this.connectionString });
+        this.connection = mysql.createPool(this.connectionString).promise();
         break;
       default:
         throw new EmberError(`Unsupported database client: ${this.client}`);
     }
   }
 
-  public async execute(sql: string, params: any[] = []): Promise<any> {
+  public async getConnection(): Promise<any> {
+    if (!this.connection) throw new EmberError("Database not connected.");
     switch (this.client) {
       case "sqlite":
-        return this.connection.run(sql, params);
+        return this.connection; // SQLite is already a single connection in this wrapper
       case "postgres":
-        return this.connection.query(sql, params);
+        return await this.connection.connect();
       case "mysql":
-        const [rows] = await this.connection.execute(sql, params);
+        return await this.connection.getConnection();
+    }
+  }
+
+  public async releaseConnection(conn: any): Promise<void> {
+    if (this.client === "postgres") {
+      conn.release();
+    } else if (this.client === "mysql") {
+      conn.release();
+    }
+  }
+
+  public async execute(sql: string, params: any[] = [], conn: any = this.connection): Promise<any> {
+    switch (this.client) {
+      case "sqlite":
+        return conn.run(sql, params);
+      case "postgres":
+        return conn.query(sql, params);
+      case "mysql":
+        const [rows] = await conn.execute(sql, params);
         return rows;
     }
   }
 
-  public async query<T = any>(sql: string, params: any[] = []): Promise<QueryResult<T>> {
+  public async query<T = any>(sql: string, params: any[] = [], conn: any = this.connection): Promise<QueryResult<T>> {
     switch (this.client) {
       case "sqlite":
-        const rowsSqlite = await this.connection.all<T[]>(sql, params);
+        const rowsSqlite = await (conn as any).all(sql, params) as T[];
         return { rows: rowsSqlite, rowCount: rowsSqlite.length };
       case "postgres":
-        const resultPg = await this.connection.query(sql, params);
+        const resultPg = await conn.query(sql, params);
         return { rows: resultPg.rows, rowCount: resultPg.rowCount };
       case "mysql":
-        const [rowsMysql] = await this.connection.execute(sql, params);
+        const [rowsMysql] = await conn.execute(sql, params);
         return { rows: rowsMysql as T[], rowCount: (rowsMysql as T[]).length };
     }
   }
@@ -76,5 +98,9 @@ export class Database {
         await this.connection.end();
         break;
     }
+  }
+
+  public getClientType(): Client {
+    return this.client;
   }
 }

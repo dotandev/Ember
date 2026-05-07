@@ -13,7 +13,7 @@ export abstract class Model {
   }
 
   static async find<T>(id: number): Promise<T | null> {
-    const results = await this.query<T>().where('id' as keyof T, '=', id).limit(1).get();
+    const results = await this.query<T>().where('id' as keyof T, '=', id as any).limit(1).get();
     return results[0] ?? null;
   }
 }
